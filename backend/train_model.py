@@ -1,0 +1,51 @@
+import pandas as pd
+from pathlib import Path
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+import joblib
+
+project_root = Path(__file__).resolve().parent.parent
+dataset_path = project_root / "dataset" / "sessions.csv"
+model_path = Path(__file__).resolve().parent / "friction_model.pkl"
+
+# Load dataset
+df = pd.read_csv(dataset_path)
+
+X = df[[
+    "total_clicks",
+    "back_clicks",
+    "retry_count",
+    "dwell_time",
+    "page_switch_count"
+]]
+
+y = df["friction_class"]
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# Train logistic model for 3 classes (scikit-learn >=1.8 auto-handles multiclass)
+model = make_pipeline(
+    StandardScaler(),
+    LogisticRegression(
+        solver="lbfgs",
+        max_iter=2000,
+    ),
+)
+model.fit(X_train, y_train)
+
+# Predictions
+y_pred = model.predict(X_test)
+
+print("Accuracy:", accuracy_score(y_test, y_pred))
+print(classification_report(y_test, y_pred, target_names=["Low", "Medium", "High"]))
+
+# Save model
+joblib.dump(model, model_path)
+
+print(f"Model saved as {model_path}")
